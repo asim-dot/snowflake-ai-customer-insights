@@ -1,0 +1,10 @@
+ecomm_insights:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      role: SYSADMIN
+      warehouse: TRANSFORM_WH
+      database: ECOMM_STAGING
+      schema: STAGING
+      threads: 8
