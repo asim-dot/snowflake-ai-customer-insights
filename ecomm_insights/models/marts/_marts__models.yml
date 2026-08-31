@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: customer_summary
+    description: One row per customer with lifetime value and segment - powers the Streamlit customer view.
+    columns:
+      - name: customer_id
+        tests:
+          - unique
+          - not_null
+      - name: lifetime_value
+        tests:
+          - not_null
+
+  - name: product_performance
+    description: One row per product with order/revenue/review rollups.
+    columns:
+      - name: product_id
+        tests:
+          - unique
+          - not_null
+
+  - name: monthly_revenue
+    description: Monthly revenue trend for delivered orders only.
+    columns:
+      - name: order_month
+        tests:
+          - not_null

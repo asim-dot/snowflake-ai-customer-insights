@@ -1,0 +1,81 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: One row per customer, lightly cleaned from raw.
+    columns:
+      - name: customer_id
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_orders
+    description: One row per order, with derived delivery-timing flags.
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
+      - name: order_status
+        tests:
+          - accepted_values:
+              values: ['delivered', 'shipped', 'canceled', 'unavailable',
+                       'invoiced', 'processing', 'created', 'approved']
+
+  - name: stg_order_items
+    description: One row per line item within an order.
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: price
+        tests:
+          - not_null
+
+  - name: stg_order_payments
+    description: One or more payment rows per order.
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+
+  - name: stg_order_reviews
+    description: One review per order (mostly), text still in Portuguese - translated in Phase 4.
+    columns:
+      - name: review_id
+        tests:
+          - unique
+          - not_null
+      - name: review_score
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4, 5]
+
+  - name: stg_products
+    description: One row per product, category names translated to English.
+    columns:
+      - name: product_id
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_sellers
+    description: One row per seller.
+    columns:
+      - name: seller_id
+        tests:
+          - unique
+          - not_null

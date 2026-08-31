@@ -1,0 +1,30 @@
+name: 'ecomm_insights'
+version: '1.0.0'
+config-version: 2
+
+profile: 'ecomm_insights'   # must match the profile name in ~/.dbt/profiles.yml
+
+model-paths: ["models"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  ecomm_insights:
+    staging:
+      +materialized: view        # staging models stay lightweight views, cheap to rebuild
+      +database: ecomm_staging
+      +schema: staging
+    intermediate:
+      +materialized: view
+      +database: ecomm_staging
+      +schema: staging
+    marts:
+      +materialized: table       # marts materialize as real tables - this is what the app queries
+      +database: ecomm_analytics
+      +schema: marts
