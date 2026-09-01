@@ -1,3 +1,17 @@
+{{
+  config(
+    materialized = 'dynamic_table',
+    target_lag = '1 hour',
+    snowflake_warehouse = 'TRANSFORM_WH'
+  )
+}}
+
+-- Dynamic Table instead of a plain dbt table: this mart should stay
+-- fresh as new orders land, without needing a manual dbt run or a
+-- hand-built Stream+Task pair (which is exactly what Snowflake is
+-- doing under the hood here - see docs/adr_003_dynamic_tables.md
+-- for the reasoning behind this choice vs. the other marts).
+
 select
     date_trunc('month', order_purchase_timestamp) as order_month,
     count(distinct order_id) as total_orders,
