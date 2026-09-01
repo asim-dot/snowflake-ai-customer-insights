@@ -68,3 +68,38 @@ UNION ALL SELECT 'order_reviews', COUNT(*) FROM order_reviews
 UNION ALL SELECT 'products', COUNT(*) FROM products
 UNION ALL SELECT 'sellers', COUNT(*) FROM sellers
 UNION ALL SELECT 'product_category_translation', COUNT(*) FROM product_category_translation;
+
+---------------------------------------------------
+
+USE WAREHOUSE LOAD_WH;
+USE DATABASE ECOMM_RAW;
+USE SCHEMA LANDING;
+ 
+-- Confirm what's actually sitting in the stage before each load
+LIST @raw_stage;
+ 
+-- ---- Batch 1 (load today, alongside all other tables) ----
+COPY INTO orders
+  FROM @raw_stage/orders_batch1.csv
+  FILE_FORMAT = (FORMAT_NAME = csv_ff)
+  ON_ERROR = 'ABORT_STATEMENT';
+ 
+-- ---- Batch 2 (load a few hours/days later) ----
+COPY INTO orders
+  FROM @raw_stage/orders_batch2.csv
+  FILE_FORMAT = (FORMAT_NAME = csv_ff)
+  ON_ERROR = 'ABORT_STATEMENT';
+ 
+-- Check the stream picked up the new rows
+SELECT * FROM orders_stream;
+ 
+-- ---- Batch 3 (load a few hours/days after that) ----
+COPY INTO orders
+  FROM @raw_stage/orders_batch3.csv
+  FILE_FORMAT = (FORMAT_NAME = csv_ff)
+  ON_ERROR = 'ABORT_STATEMENT';
+ 
+SELECT * FROM orders_stream;
+ 
+-- ---- After all 3 batches are loaded, verify total ----
+SELECT COUNT(*) FROM orders;   -- should be 99,441

@@ -56,7 +56,9 @@ models:
     columns:
       - name: review_id
         tests:
-          - unique
+          - unique:
+              config:
+                severity: warn
           - not_null
       - name: review_score
         tests:

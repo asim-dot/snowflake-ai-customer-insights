@@ -8,7 +8,7 @@ select
     customer_city,
     customer_state,
     total_orders,
-    lifetime_value,
+    coalesce(lifetime_value, 0) as lifetime_value,
     round(avg_delivery_days, 1) as avg_delivery_days,
     late_delivery_count,
     first_order_date,
