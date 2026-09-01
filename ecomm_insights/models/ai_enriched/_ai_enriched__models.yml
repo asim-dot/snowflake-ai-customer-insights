@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: review_sentiment_enriched
+    description: Review-level sentiment score/label and rule-based category, computed via Snowpark Python (no Cortex - see ADR 004).
+    columns:
+      - name: review_id
+        tests:
+          - not_null
+      - name: sentiment_label
+        tests:
+          - accepted_values:
+              values: ['positive', 'negative', 'neutral']
+
+  - name: product_sentiment_summary
+    description: Product-level rollup of review sentiment and top category.
+    columns:
+      - name: product_id
+        tests:
+          - not_null

@@ -216,3 +216,5 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+target/ , logs/ , dbt.log , queries.sql , dbt_packages/

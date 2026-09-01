@@ -28,3 +28,7 @@ models:
       +materialized: table       # marts materialize as real tables - this is what the app queries
       +database: ecomm_analytics
       +schema: marts
+    ai_enriched:
+      +materialized: table
+      +database: ecomm_analytics
+      +schema: ai_enriched       # schema created in Phase 1 (sql/00_setup_warehouses_db.sql)
