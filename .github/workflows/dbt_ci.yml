@@ -10,10 +10,13 @@ on:
     branches: [main]
     paths:
       - 'ecomm_insights/**'
+      - '.github/workflows/dbt_ci.yml'
   pull_request:
     branches: [main]
     paths:
       - 'ecomm_insights/**'
+      - '.github/workflows/dbt_ci.yml'
+  workflow_dispatch:   # lets you manually trigger a run from the Actions tab, any time
 
 jobs:
   dbt-build:
