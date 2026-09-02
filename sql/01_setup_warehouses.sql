@@ -78,3 +78,4 @@ CREATE SCHEMA IF NOT EXISTS AI_ENRICHED;  -- Cortex outputs (Phase 4)
 -- ---- Sanity check ----
 SHOW WAREHOUSES;
 SHOW DATABASES LIKE 'ECOMM%';
+-- CI test
