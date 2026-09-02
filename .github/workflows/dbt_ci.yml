@@ -1,0 +1,59 @@
+name: dbt CI
+
+# Runs dbt build (models + tests) against Snowflake
+# on pushes and pull requests to main.
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches: [main]
+
+  pull_request:
+    branches: [main]
+
+jobs:
+  dbt-build:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ecomm_insights
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install dbt-snowflake
+        run: pip install dbt-snowflake==1.9.4
+
+      - name: Configure dbt profile from secrets
+        run: |
+          mkdir -p ~/.dbt
+
+          cat > ~/.dbt/profiles.yml << EOF
+          ecomm_insights:
+            target: ci
+            outputs:
+              ci:
+                type: snowflake
+                account: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+                user: ${{ secrets.SNOWFLAKE_USER }}
+                password: ${{ secrets.SNOWFLAKE_PASSWORD }}
+                role: SYSADMIN
+                warehouse: TRANSFORM_WH
+                database: ECOMM_STAGING
+                schema: STAGING
+                threads: 4
+          EOF
+
+      - name: dbt debug
+        run: dbt debug --target ci
+
+      - name: dbt build
+        run: dbt build --target ci
