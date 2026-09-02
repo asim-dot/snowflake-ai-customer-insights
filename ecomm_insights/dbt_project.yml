@@ -28,6 +28,13 @@ models:
       +materialized: table       # marts materialize as real tables - this is what the app queries
       +database: ecomm_analytics
       +schema: marts
+      customer_summary:
+        # Governance policies get dropped by dbt's CREATE OR REPLACE TABLE
+        # on every run - these post-hooks reapply them automatically.
+        # See docs/adr_005_governance.md.
+        +post-hook:
+          - "ALTER TABLE {{ this }} MODIFY COLUMN customer_unique_id SET MASKING POLICY ecomm_analytics.marts.mask_customer_unique_id"
+          - "ALTER TABLE {{ this }} ADD ROW ACCESS POLICY ecomm_analytics.marts.regional_access ON (customer_state)"
     ai_enriched:
       +materialized: table
       +database: ecomm_analytics
