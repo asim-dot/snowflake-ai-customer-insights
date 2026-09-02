@@ -1,9 +1,9 @@
 # AI-Enriched Customer Insights Platform (Snowflake)
 
 An end-to-end data engineering portfolio project on Snowflake: automated
-ingestion, dbt transformations, Dynamic Tables, and (in progress) Cortex
-AI enrichment + semantic search over customer feedback — built entirely
-on Snowflake's free trial, using native "dbt Projects on Snowflake"
+ingestion, dbt transformations, Dynamic Tables, and AI-driven review
+enrichment (sentiment, classification, search) — built entirely on
+Snowflake's free trial, using native "dbt Projects on Snowflake"
 (no local dbt install required).
 
 ## Problem statement
@@ -11,10 +11,9 @@ on Snowflake's free trial, using native "dbt Projects on Snowflake"
 E-commerce platforms generate two kinds of data that rarely get connected:
 structured transactional data (orders, payments, products) and unstructured
 customer feedback (reviews). This project builds a pipeline that ingests
-both, transforms the structured side with dbt, and (from Phase 4 onward)
-enriches the unstructured side with Snowflake Cortex AI — sentiment,
-classification, and semantic search — without leaving the warehouse or
-standing up a separate ML pipeline.
+both, transforms the structured side with dbt, and enriches the
+unstructured side with AI-driven sentiment/classification/search —
+without leaving the warehouse or standing up a separate ML pipeline.
 
 ## Dataset
 
@@ -31,7 +30,9 @@ Kaggle CSVs
   -> Stream + Task (incremental change tracking on orders)
   -> dbt models: staging -> intermediate -> marts (medallion layers)
   -> Dynamic Table (monthly_revenue) for near-real-time refresh
-  -> [Phase 4, in progress] Cortex AI enrichment on review text
+  -> Snowpark Python AI enrichment (sentiment, classification) on review text
+  -> TF-IDF search procedure over reviews (Cortex Search substitute)
+  -> [Phase 5, planned] RBAC, masking, row access policies
   -> [Phase 6, planned] Streamlit-in-Snowflake app
 ```
 
@@ -53,10 +54,14 @@ Kaggle CSVs
       converted to a Snowflake Dynamic Table (1-hour target lag).
       See `docs/adr_003_dynamic_tables.md` for the materialization
       strategy and trade-offs across all three marts.
-- [ ] **Phase 4 — Cortex AI enrichment**: sentiment, classification,
-      summarization, and Cortex Search semantic search over review
-      text (including in-warehouse translation from Portuguese via
-      `TRANSLATE`).
+- [x] **Phase 4 — AI enrichment**: sentiment scoring and rule-based
+      category classification on Portuguese review text via a
+      **dbt Python (Snowpark) model** - not Cortex AI, which is
+      restricted on this trial account without a payment method.
+      Semantic search implemented as a **TF-IDF + cosine similarity**
+      Python stored procedure, documented as a deliberate substitute
+      for Cortex Search. Full reasoning in
+      `docs/adr_004_cortex_unavailable_snowpark_pivot.md`.
 - [ ] **Phase 5 — Governance & security**: RBAC roles, dynamic data
       masking, row access policies.
 - [ ] **Phase 6 — Streamlit-in-Snowflake app**.
@@ -80,6 +85,15 @@ Kaggle CSVs
   two plain dbt tables — chosen deliberately per model rather than
   defaulting everything to the newest feature. Full reasoning in
   `docs/adr_003_dynamic_tables.md`.
+- **Snowpark Python instead of Cortex AI for enrichment** — Cortex AI
+  Functions (SENTIMENT, COMPLETE, Cortex Search) are restricted on
+  trial accounts without a payment method. Rather than adding a card
+  or dropping the AI layer, the enrichment was rebuilt with Snowpark
+  Python: a curated Portuguese sentiment lexicon for scoring, rule-based
+  keyword classification, and a TF-IDF + cosine similarity search
+  procedure in place of Cortex Search. Full reasoning, including the
+  honest limitations of this substitution (lexical vs. true semantic
+  matching), in `docs/adr_004_cortex_unavailable_snowpark_pivot.md`.
 
 ## Known data-quality findings
 
@@ -89,11 +103,25 @@ Kaggle CSVs
   is a deliberate downstream design decision, not something to hide
   inside a passing test suite.
 
+## Known limitations
+
+- The TF-IDF search procedure matches on lexical/keyword similarity,
+  not learned semantic meaning — a query like "atraso" won't surface
+  a review that only says "chegou depois do prazo" with no shared
+  keywords, unlike true embedding-based search (Cortex Search).
+- The TF-IDF matrix is rebuilt on every search call rather than
+  cached/precomputed - fine at this dataset's scale (~99k reviews),
+  but a real limitation at larger scale.
+- Sentiment/classification use a small hand-curated Portuguese lexicon,
+  not a trained model - less nuanced than an LLM (e.g. sarcasm and
+  mixed sentiment within one review are handled poorly).
+
 ## Tech stack
 
-Snowflake (warehouses, Dynamic Tables, Streams & Tasks, Cortex AI,
+Snowflake (warehouses, Dynamic Tables, Streams & Tasks, Snowpark Python,
 Streamlit-in-Snowflake), dbt (via native Snowsight Workspaces —
-dbt-snowflake 1.9), Git/GitHub.
+dbt-snowflake 1.9, including dbt Python models), scikit-learn/pandas
+(via Snowflake's Anaconda channel), Git/GitHub.
 
 ## Project structure
 
@@ -106,8 +134,9 @@ dbt-snowflake 1.9), Git/GitHub.
 |   `-- models/
 |       |-- staging/
 |       |-- intermediate/
-|       `-- marts/
-|-- sql/                     # raw setup, ingestion, Streams/Tasks
+|       |-- marts/
+|       `-- ai_enriched/     # Snowpark Python sentiment/classification model
+|-- sql/                     # raw setup, ingestion, Streams/Tasks, search procedure
 |-- docs/                    # ADRs and architecture notes
 `-- data/                    # dataset source info (no CSVs committed)
 ```
@@ -115,7 +144,7 @@ dbt-snowflake 1.9), Git/GitHub.
 ## How to run
 
 1. Create a Snowflake trial account.
-2. Run the SQL files in `sql/` in numeric order (`00` through `05`).
+2. Run the SQL files in `sql/` in numeric order (`00` through `07`).
 3. Download the dataset (see `data/README.md`), upload the required
    CSVs to the `@raw_stage` internal stage via Snowsight, then run
    the load scripts in `sql/`.
@@ -123,7 +152,11 @@ dbt-snowflake 1.9), Git/GitHub.
    repository, then open `ecomm_insights/dbt_project.yml` and run
    `dbt run` / `dbt test` from the command panel — no local dbt
    install needed.
+5. Try the search procedure: `CALL ECOMM_ANALYTICS.AI_ENRICHED.search_reviews('atraso na entrega', 10);`
 
 ## Author
+Built By: Mohammed Asim
 
-Built by Mohammed Asim
+Built by [your name] as a portfolio project targeting data engineering
+roles across Gulf, India, Malaysia, Singapore, Australia, and other
+international markets.
