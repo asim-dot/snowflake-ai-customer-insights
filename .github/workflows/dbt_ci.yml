@@ -54,10 +54,10 @@ jobs:
           EOF
 
       - name: dbt debug
-        run: dbt debug --target ci
+        run: dbt debug --target ci --profiles-dir ~/.dbt
 
       - name: dbt build (run + test)
-        run: dbt build --target ci
+        run: dbt build --target ci --profiles-dir ~/.dbt
 
       # Note: this runs against the same Snowflake objects the manual
       # Snowsight Workspace runs use - see docs/adr_007_ci_cd.md for
