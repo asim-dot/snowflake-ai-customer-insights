@@ -32,8 +32,8 @@ Kaggle CSVs
   -> Dynamic Table (monthly_revenue) for near-real-time refresh
   -> Snowpark Python AI enrichment (sentiment, classification) on review text
   -> TF-IDF search procedure over reviews (Cortex Search substitute)
-  -> [Phase 5, planned] RBAC, masking, row access policies
-  -> [Phase 6, planned] Streamlit-in-Snowflake app
+  -> RBAC, dynamic masking, row access policy (Phase 5)
+  -> Streamlit-in-Snowflake app: 4 tabs, live search (Phase 6)
 ```
 
 *(Architecture diagram image to be added — see `docs/`)*
@@ -62,9 +62,14 @@ Kaggle CSVs
       Python stored procedure, documented as a deliberate substitute
       for Cortex Search. Full reasoning in
       `docs/adr_004_cortex_unavailable_snowpark_pivot.md`.
-- [ ] **Phase 5 — Governance & security**: RBAC roles, dynamic data
-      masking, row access policies.
-- [ ] **Phase 6 — Streamlit-in-Snowflake app**.
+- [x] **Phase 5 — Governance & security**: 3 least-privilege RBAC roles
+      (DE_ADMIN, ANALYST_READONLY, AI_SERVICE_ROLE), dynamic data masking
+      on `customer_unique_id`, and a regional row access policy on
+      `customer_summary` - with a dbt post-hook to persist both policies
+      across every `dbt run` (which would otherwise silently drop them
+      via `CREATE OR REPLACE TABLE`). Full reasoning in
+      `docs/adr_005_governance.md`.
+- [x] **Phase 6 — Streamlit-in-Snowflake app**: 4-tab app (Revenue Overview, Product Performance, Customer Sentiment, Review Search) querying the marts/ai_enriched schemas live, including a working search box wired to the TF-IDF procedure. Created via warehouse runtime rather than the newer container runtime default - see `docs/adr_006_streamlit_warehouse_runtime.md`.
 - [ ] **Phase 7 — CI/CD, polish, demo video**.
 
 ## Key design decisions
@@ -155,7 +160,7 @@ dbt-snowflake 1.9, including dbt Python models), scikit-learn/pandas
 5. Try the search procedure: `CALL ECOMM_ANALYTICS.AI_ENRICHED.search_reviews('atraso na entrega', 10);`
 
 ## Author
-Built By: Mohammed Asim
+Mohammed Asim
 
 Built by [your name] as a portfolio project targeting data engineering
 roles across Gulf, India, Malaysia, Singapore, Australia, and other
