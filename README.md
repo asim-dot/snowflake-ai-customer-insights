@@ -23,6 +23,8 @@ See `data/README.md` for which specific files this project uses.
 
 ## Architecture
 
+![Architecture diagram](docs/architecture.png)
+
 ```
 Kaggle CSVs
   -> Snowflake internal stage (@raw_stage)
@@ -32,11 +34,10 @@ Kaggle CSVs
   -> Dynamic Table (monthly_revenue) for near-real-time refresh
   -> Snowpark Python AI enrichment (sentiment, classification) on review text
   -> TF-IDF search procedure over reviews (Cortex Search substitute)
-  -> RBAC, dynamic masking, row access policy (Phase 5)
-  -> Streamlit-in-Snowflake app: 4 tabs, live search (Phase 6)
+  -> RBAC, dynamic masking, row access policy
+  -> Streamlit-in-Snowflake app: 4 tabs, live search
+  -> GitHub Actions CI: dbt build + test on every push
 ```
-
-*(Architecture diagram image to be added — see `docs/`)*
 
 ## Progress
 
@@ -69,8 +70,17 @@ Kaggle CSVs
       across every `dbt run` (which would otherwise silently drop them
       via `CREATE OR REPLACE TABLE`). Full reasoning in
       `docs/adr_005_governance.md`.
-- [x] **Phase 6 — Streamlit-in-Snowflake app**: 4-tab app (Revenue Overview, Product Performance, Customer Sentiment, Review Search) querying the marts/ai_enriched schemas live, including a working search box wired to the TF-IDF procedure. Created via warehouse runtime rather than the newer container runtime default - see `docs/adr_006_streamlit_warehouse_runtime.md`.
-- [ ] **Phase 7 — CI/CD, polish, demo video**.
+- [x] **Phase 6 — Streamlit-in-Snowflake app**: 4-tab app (Revenue
+      Overview, Product Performance, Customer Sentiment, Review Search)
+      querying the marts/ai_enriched schemas live, including a working
+      search box wired to the TF-IDF procedure. Created via warehouse
+      runtime rather than the newer container runtime default - see
+      `docs/adr_006_streamlit_warehouse_runtime.md`.
+- [x] **Phase 7 — CI/CD & polish**: GitHub Actions workflow runs
+      `dbt build` (models + tests) against Snowflake on every push to
+      `main` - see `.github/workflows/dbt_ci.yml` and
+      `docs/adr_007_ci_cd.md` for the CI approach and trade-offs.
+      Architecture diagram above. Demo video: [add link once recorded].
 
 ## Key design decisions
 
@@ -99,6 +109,17 @@ Kaggle CSVs
   procedure in place of Cortex Search. Full reasoning, including the
   honest limitations of this substitution (lexical vs. true semantic
   matching), in `docs/adr_004_cortex_unavailable_snowpark_pivot.md`.
+- **Governance policies reapplied via dbt post-hook** — `dbt run`'s
+  `CREATE OR REPLACE TABLE` silently drops masking/row access policies
+  attached to a table; a post-hook on `customer_summary` reapplies both
+  automatically after every run. See `docs/adr_005_governance.md`.
+- **Warehouse runtime (not container) for the Streamlit app** — avoids
+  provisioning a compute pool for an app with no requirements that
+  need it. See `docs/adr_006_streamlit_warehouse_runtime.md`.
+- **CI shares the same Snowflake schemas as manual development**
+  (no isolated CI environment) — a deliberate scope trade-off for a
+  single-developer trial-account project, documented (not hidden) in
+  `docs/adr_007_ci_cd.md` along with the production alternative.
 
 ## Known data-quality findings
 
@@ -120,36 +141,41 @@ Kaggle CSVs
 - Sentiment/classification use a small hand-curated Portuguese lexicon,
   not a trained model - less nuanced than an LLM (e.g. sarcasm and
   mixed sentiment within one review are handled poorly).
+- CI runs against the same schemas used for manual development rather
+  than an isolated environment - see `docs/adr_007_ci_cd.md`.
 
 ## Tech stack
 
 Snowflake (warehouses, Dynamic Tables, Streams & Tasks, Snowpark Python,
-Streamlit-in-Snowflake), dbt (via native Snowsight Workspaces —
-dbt-snowflake 1.9, including dbt Python models), scikit-learn/pandas
-(via Snowflake's Anaconda channel), Git/GitHub.
+Streamlit-in-Snowflake, RBAC/masking/row access policies), dbt (via
+native Snowsight Workspaces — dbt-snowflake 1.9, including dbt Python
+models), scikit-learn/pandas (via Snowflake's Anaconda channel),
+GitHub Actions, Git/GitHub.
 
 ## Project structure
 
 ```
 .
+|-- .github/workflows/       # CI: dbt build + test on push
 |-- ecomm_insights/          # dbt project
 |   |-- dbt_project.yml
 |   |-- profiles.yml         # no credentials - see note below
 |   |-- macros/
+|   |-- streamlit_app/       # app.py - the Streamlit-in-Snowflake app
 |   `-- models/
 |       |-- staging/
 |       |-- intermediate/
 |       |-- marts/
 |       `-- ai_enriched/     # Snowpark Python sentiment/classification model
-|-- sql/                     # raw setup, ingestion, Streams/Tasks, search procedure
-|-- docs/                    # ADRs and architecture notes
+|-- sql/                     # raw setup, ingestion, Streams/Tasks, search procedure, RBAC/governance
+|-- docs/                    # ADRs and architecture diagram
 `-- data/                    # dataset source info (no CSVs committed)
 ```
 
 ## How to run
 
 1. Create a Snowflake trial account.
-2. Run the SQL files in `sql/` in numeric order (`00` through `07`).
+2. Run the SQL files in `sql/` in numeric order (`00` through `11`).
 3. Download the dataset (see `data/README.md`), upload the required
    CSVs to the `@raw_stage` internal stage via Snowsight, then run
    the load scripts in `sql/`.
@@ -157,11 +183,13 @@ dbt-snowflake 1.9, including dbt Python models), scikit-learn/pandas
    repository, then open `ecomm_insights/dbt_project.yml` and run
    `dbt run` / `dbt test` from the command panel — no local dbt
    install needed.
-5. Try the search procedure: `CALL ECOMM_ANALYTICS.AI_ENRICHED.search_reviews('atraso na entrega', 10);`
+5. Try the search procedure:
+   `CALL ECOMM_ANALYTICS.AI_ENRICHED.search_reviews('atraso na entrega', 10);`
+6. Open the Streamlit app via Snowsight's Projects → Streamlit menu.
+7. For CI: add `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PASSWORD`
+   as GitHub Actions repository secrets - every push to `main` under
+   `ecomm_insights/` then runs `dbt build` automatically.
 
 ## Author
-Mohammed Asim
 
-Built by [your name] as a portfolio project targeting data engineering
-roles across Gulf, India, Malaysia, Singapore, Australia, and other
-international markets.
+Mohammed Asim
